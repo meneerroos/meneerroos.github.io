@@ -1,10 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500&display=swap");
 /* ===== Basis ===== */
 :root {
   --wit: #fff;
   --zwart: #111;
   --grijs: #9a9a9a;
-  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
-
+  --font: "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
   /* Grootte van het kader in het midden */
   --kader-breed: min(62vw, 900px);
   --kader-hoog: min(58vh, 720px);
