@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jouw Naam | Fotografie</title>
+  <meta name="description" content="Portfolio van Jouw Naam, fotograaf.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Linkerkolom met naam en menu -->
+  <header class="sidebar">
+    <a href="#portfolio" class="logo">JOUW NAAM</a>
+
+    <button class="menu-knop" aria-label="Menu openen" aria-expanded="false">
+      <span></span><span></span>
+    </button>
+
+    <nav class="menu">
+      <a href="#portfolio">Portfolio</a>
+      <a href="#over">Over mij</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Het fotogrid. Wordt gevuld vanuit script.js -->
+    <section id="portfolio" class="grid"></section>
+
+    <section id="over" class="tekstblok">
+      <h2>Over mij</h2>
+      <p>
+        Schrijf hier een paar zinnen over jezelf. Wie je bent, wat je fotografeert
+        en waarom. Hou het kort en persoonlijk.
+      </p>
+    </section>
+
+    <section id="contact" class="tekstblok">
+      <h2>Contact</h2>
+      <p>Zin om samen te werken? Stuur me een bericht.</p>
+      <p class="contact-links">
+        <a href="mailto:jouw@email.nl">jouw@email.nl</a>
+        <a href="https://instagram.com/jouwnaam" target="_blank" rel="noopener">Instagram</a>
+      </p>
+    </section>
+
+    <footer>© <span id="jaar"></span> Jouw Naam</footer>
+  </main>
+
+  <!-- Lightbox: opent als je op een serie klikt -->
+  <div class="lightbox" aria-hidden="true">
+    <button class="lb-sluit" aria-label="Sluiten">×</button>
+    <button class="lb-vorige" aria-label="Vorige foto">‹</button>
+    <figure>
+      <img src="" alt="">
+      <figcaption>
+        <span class="lb-titel"></span>
+        <span class="lb-teller"></span>
+      </figcaption>
+    </figure>
+    <button class="lb-volgende" aria-label="Volgende foto">›</button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
