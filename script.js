@@ -21,10 +21,10 @@ const SITE = {
   /* ---------- INFO ---------- */
   // Elke regel tussen aanhalingstekens is een alinea
   info: [
-    "Meneer Roos is fotograaf. Schrijf hier een paar zinnen over jezelf.",
-    "Wat je fotografeert, waar je werkt en voor wie. Hou het kort.",
+    "Een roos in pak.",
+    "Videografie, fotografie.",
   ],
-  email: "jouw@email.nl",
+  email: "info@meneerroos.com",
   instagram: "meneerroos",   // alleen je gebruikersnaam, zonder @
 
   /* ---------- FOTO'S ---------- */
