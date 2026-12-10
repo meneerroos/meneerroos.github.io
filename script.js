@@ -31,10 +31,10 @@ const SITE = {
   // Losse foto's. Op de startpagina zie je er steeds één.
   // Klik op de foto voor een willekeurige andere.
   // Vervang door je eigen foto's, bijvoorbeeld "fotos/trap.jpg"
-  fotos: [
-    "Fotos github/fotogit1",
-    "Fotos github/fotogit2",
-    "Fotos github/fotogit3",
+   fotos: [
+    "Fotos github/fotogit1.png",
+    "Fotos github/fotogit2.png",
+    "Fotos github/fotogit3.png",
   ],
 
   /* ---------- PROJECTEN ---------- */
