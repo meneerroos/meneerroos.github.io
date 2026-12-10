@@ -32,12 +32,9 @@ const SITE = {
   // Klik op de foto voor een willekeurige andere.
   // Vervang door je eigen foto's, bijvoorbeeld "fotos/trap.jpg"
   fotos: [
-    "https://picsum.photos/seed/roos1/1400/1100",
-    "https://picsum.photos/seed/roos2/1100/1400",
-    "https://picsum.photos/seed/roos3/1400/1000",
-    "https://picsum.photos/seed/roos4/1400/1100",
-    "https://picsum.photos/seed/roos5/1000/1300",
-    "https://picsum.photos/seed/roos6/1400/950",
+    "Fotos github/fotogit1",
+    "Fotos github/fotogit2",
+    "Fotos github/fotogit3",
   ],
 
   /* ---------- PROJECTEN ---------- */
