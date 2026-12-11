@@ -11,6 +11,7 @@ const SITE = {
   menu: {
     fotos: "Photographs",
     projecten: "Projects",
+    film: "Film",
     info: "Info",
   },
 
@@ -35,6 +36,16 @@ const SITE = {
     "Fotos github/fotogit1.png",
     "Fotos github/fotogit2.png",
     "Fotos github/fotogit3.png",
+  ],
+
+  /* ---------- FILM ---------- */
+  // Drie Vimeo-video's. Plak de link van je video bij "vimeo".
+  // Bijvoorbeeld "https://vimeo.com/76979871"
+  // Een verborgen video werkt ook: "https://vimeo.com/123456789/abc123def4"
+  films: [
+    { titel: "Film Een",  vimeo: "https://vimeo.com/76979871" },
+    { titel: "Film Twee", vimeo: "https://vimeo.com/22439234" },
+    { titel: "Film Drie", vimeo: "https://vimeo.com/1084537" },
   ],
 
   /* ---------- PROJECTEN ---------- */
@@ -85,6 +96,7 @@ function bouwBalk(actief) {
     <a href="#projecten" class="${actief === "projecten" ? "actief" : ""}">
       ${SITE.menu.projecten}<span class="aantal">${SITE.projecten.length}</span>
     </a>
+    <a href="#film" class="${actief === "film" ? "actief" : ""}">${SITE.menu.film}</a>
     <a href="#info" class="${actief === "info" ? "actief" : ""}">${SITE.menu.info}</a>
   `;
 }
@@ -187,6 +199,30 @@ function toonProject(index) {
 
 let projectStap = null;
 
+// ---------- Pagina: film ----------
+function vimeoAdres(link) {
+  // Haalt het nummer (en de geheime code van een verborgen video) uit de link
+  const m = String(link).match(/(\d{5,})(?:\/([a-zA-Z0-9]+))?/);
+  if (!m) return "";
+  let adres = `https://player.vimeo.com/video/${m[1]}?title=0&byline=0&portrait=0&dnt=1`;
+  if (m[2]) adres += `&h=${m[2]}`;
+  return adres;
+}
+
+function toonFilm() {
+  bouwBalk("film");
+  const blokken = SITE.films.map((f) => `
+    <figure class="film">
+      <div class="film-scherm">
+        <iframe src="${vimeoAdres(f.vimeo)}" title="${f.titel}"
+          allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+      </div>
+      <figcaption>${f.titel}</figcaption>
+    </figure>
+  `).join("");
+  podium.innerHTML = `<div class="films">${blokken}</div>`;
+}
+
 // ---------- Pagina: info ----------
 function toonInfo() {
   bouwBalk("info");
@@ -207,6 +243,7 @@ function route() {
   projectStap = null;
   const hash = location.hash.replace("#", "");
   if (hash === "info") toonInfo();
+  else if (hash === "film") toonFilm();
   else if (hash === "projecten") toonProjecten();
   else if (hash.startsWith("project/")) toonProject(parseInt(hash.split("/")[1], 10) - 1);
   else toonFotos();
