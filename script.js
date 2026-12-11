@@ -44,6 +44,8 @@ const SITE = {
   // Drie Vimeo-video's. Plak de link van je video bij "vimeo".
   // Bijvoorbeeld "https://vimeo.com/76979871"
   // Een verborgen video werkt ook: "https://vimeo.com/123456789/abc123def4"
+  // De vorm (16:9 of 4:3) wordt vanzelf bij Vimeo opgehaald.
+  // Klopt die niet? Zet er dan zelf achter: formaat: "4 / 3"
   films: [
     { titel: "Ndinyika, Tanzania",  vimeo: "https://vimeo.com/1254409744?fl=ip&fe=ec&share=copy" },
     { titel: "Ouw, Maluku", vimeo: "https://vimeo.com/1254419138?fl=ip&fe=ec&share=copy" },
@@ -211,6 +213,27 @@ function vimeoAdres(link) {
   return adres;
 }
 
+// Vraagt bij Vimeo op hoe breed en hoog een video is (16:9, 4:3, ...)
+const filmFormaat = {};
+
+function haalFormaat(f) {
+  if (f.formaat) return Promise.resolve(f.formaat);
+  if (filmFormaat[f.vimeo]) return Promise.resolve(filmFormaat[f.vimeo]);
+  const url = "https://vimeo.com/api/oembed.json?url=" + encodeURIComponent(f.vimeo);
+  return fetch(url)
+    .then((r) => r.json())
+    .then((d) => {
+      const formaat = d.width && d.height ? `${d.width} / ${d.height}` : "16 / 9";
+      filmFormaat[f.vimeo] = formaat;
+      return formaat;
+    })
+    .catch(() => "16 / 9");
+}
+
+function zetFormaat(scherm, formaat) {
+  scherm.style.aspectRatio = formaat;
+}
+
 function toonFilm() {
   bouwBalk("film");
   const blokken = SITE.films.map((f, i) => `
@@ -228,6 +251,8 @@ function toonFilm() {
   podium.innerHTML = `<div class="films">${blokken}</div>`;
 
   podium.querySelectorAll(".film").forEach((blok) => {
+    const f = SITE.films[blok.dataset.nr];
+    haalFormaat(f).then((formaat) => zetFormaat(blok.querySelector(".film-scherm"), formaat));
     blok.querySelector(".film-klik").addEventListener("click", () => {
       openFilm(SITE.films[blok.dataset.nr]);
     });
@@ -254,6 +279,13 @@ function openFilm(f) {
   `;
   filmGroot.classList.add("open");
   filmGroot.querySelector(".film-sluit").addEventListener("click", sluitFilm);
+  haalFormaat(f).then((formaat) => {
+    const inhoud = filmGroot.querySelector(".film-groot-inhoud");
+    if (!inhoud) return;
+    zetFormaat(inhoud.querySelector(".film-scherm"), formaat);
+    // Breedte zo kiezen dat de video ook in de hoogte op het scherm past
+    inhoud.style.width = `min(86vw, calc(78vh * ${formaat}))`;
+  });
 }
 
 function sluitFilm() {
