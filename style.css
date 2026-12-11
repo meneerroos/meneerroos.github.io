@@ -141,14 +141,21 @@ a { color: inherit; text-decoration: none; }
 
 /* ===== Film: drie blokken naast elkaar ===== */
 .films {
-  width: var(--kader-breed);
-  max-height: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  justify-content: center;
   gap: 24px;
-  align-items: end;
+  max-width: 94vw;
+  max-height: 100%;
   overflow-y: auto;
+  --film-hoog: 210px;
 }
+
+/* Alle blokken even hoog; de breedte volgt de vorm van de video */
+.film { flex: none; }
+
+.films .film-scherm { height: var(--film-hoog); }
+
+.film figcaption { width: 0; min-width: 100%; }
 
 .film-scherm {
   position: relative;
@@ -271,10 +278,16 @@ a { color: inherit; text-decoration: none; }
   body { font-size: 14px; }
 
   .films {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 88vw;
     gap: 28px;
     padding: 30px 0;
   }
+
+  .film { width: 100%; }
+
+  .films .film-scherm { height: auto; width: 100%; }
 
   .balk {
     padding: 0 16px 18px;

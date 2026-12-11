@@ -234,6 +234,24 @@ function zetFormaat(scherm, formaat) {
   scherm.style.aspectRatio = formaat;
 }
 
+// Alle blokken even hoog. Een 4:3-blok houdt zijn oude maat
+// (een derde van het kader), bredere video's worden breder.
+function maatFilms(formaten) {
+  const films = podium.querySelector(".films");
+  if (!films) return;
+  const vw = window.innerWidth;
+  const tussen = 24;
+  const kader = Math.min(vw * 0.62, 900);
+  const gewoon = ((kader - tussen * 2) / 3) * (3 / 4);
+  const verhoudingen = formaten.map((f) => { const [b, h] = f.split("/").map(Number); return b / h; });
+  const totaal = verhoudingen.reduce((x, y) => x + y, 0);
+  const maxHoog = (vw * 0.94 - tussen * (formaten.length - 1)) / totaal;
+  films.style.setProperty("--film-hoog", Math.min(gewoon, maxHoog) + "px");
+}
+
+let filmFormaten = [];
+window.addEventListener("resize", () => { if (filmFormaten.length) maatFilms(filmFormaten); });
+
 function toonFilm() {
   bouwBalk("film");
   const blokken = SITE.films.map((f, i) => `
@@ -249,6 +267,12 @@ function toonFilm() {
     </figure>
   `).join("");
   podium.innerHTML = `<div class="films">${blokken}</div>`;
+  filmFormaten = SITE.films.map(() => "16 / 9");
+  maatFilms(filmFormaten);
+  Promise.all(SITE.films.map(haalFormaat)).then((formaten) => {
+    filmFormaten = formaten;
+    maatFilms(formaten);
+  });
 
   podium.querySelectorAll(".film").forEach((blok) => {
     const f = SITE.films[blok.dataset.nr];
@@ -317,6 +341,7 @@ function toonInfo() {
 // ---------- Welke pagina laten we zien? ----------
 function route() {
   projectStap = null;
+  filmFormaten = [];
   sluitFilm();
   const hash = location.hash.replace("#", "");
   if (hash === "info") toonInfo();
