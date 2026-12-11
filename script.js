@@ -45,9 +45,9 @@ const SITE = {
   // Bijvoorbeeld "https://vimeo.com/76979871"
   // Een verborgen video werkt ook: "https://vimeo.com/123456789/abc123def4"
   films: [
-    { titel: "Film Een",  vimeo: "https://vimeo.com/76979871" },
-    { titel: "Film Twee", vimeo: "https://vimeo.com/22439234" },
-    { titel: "Film Drie", vimeo: "https://vimeo.com/1084537" },
+    { titel: "Ndinyika, Tanzania",  vimeo: "https://vimeo.com/1254409744?fl=ip&fe=ec&share=copy" },
+    { titel: "Ouw, Maluku", vimeo: "https://vimeo.com/1254419138?fl=ip&fe=ec&share=copy" },
+    { titel: "Barcelona, España", vimeo: "https://vimeo.com/1254419137?fl=ip&fe=ec&share=copy" },
   ],
 
   /* ---------- PROJECTEN ---------- */
