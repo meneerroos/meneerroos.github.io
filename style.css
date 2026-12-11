@@ -164,6 +164,69 @@ a { color: inherit; text-decoration: none; }
   border: 0;
 }
 
+/* Klikvlak over de kleine video */
+.film-klik {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.film-klik .label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 14px;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  text-shadow: 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+@media (hover: hover) {
+  .film-klik:hover .label { opacity: 1; }
+}
+
+/* Groot scherm */
+.film-groot {
+  position: fixed;
+  inset: 0;
+  background: var(--wit);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s;
+  z-index: 50;
+}
+
+.film-groot.open { opacity: 1; visibility: visible; }
+
+.film-groot-inhoud {
+  width: min(86vw, calc(78vh * 16 / 9));
+}
+
+.film-groot .onderschrift { width: 100%; }
+
+.film-sluit {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.film-sluit:hover { color: var(--zwart); }
+
 .film figcaption {
   margin-top: 10px;
   font-size: 13px;

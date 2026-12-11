@@ -11,13 +11,15 @@ const SITE = {
   menu: {
     fotos: "Photographs",
     projecten: "Projects",
-    film: "Film",
+    film: "Films",
     info: "Info",
   },
 
   // Woorden die je ziet als je over een foto beweegt
   shuffleWoord: "Shuffle",
   volgendeWoord: "Next",
+  speelWoord: "Play",
+  sluitWoord: "Close",
 
   /* ---------- INFO ---------- */
   // Elke regel tussen aanhalingstekens is een alinea
@@ -90,13 +92,13 @@ const balk = document.querySelector(".balk");
 function bouwBalk(actief) {
   balk.innerHTML = `
     <a href="#" class="naam">${SITE.naam}</a>
+    <a href="#film" class="${actief === "film" ? "actief" : ""}">${SITE.menu.film}</a>
     <a href="#" class="${actief === "fotos" ? "actief" : ""}">
       ${SITE.menu.fotos}<span class="aantal">${SITE.fotos.length}</span>
     </a>
     <a href="#projecten" class="${actief === "projecten" ? "actief" : ""}">
       ${SITE.menu.projecten}<span class="aantal">${SITE.projecten.length}</span>
     </a>
-    <a href="#film" class="${actief === "film" ? "actief" : ""}">${SITE.menu.film}</a>
     <a href="#info" class="${actief === "info" ? "actief" : ""}">${SITE.menu.info}</a>
   `;
 }
@@ -211,17 +213,59 @@ function vimeoAdres(link) {
 
 function toonFilm() {
   bouwBalk("film");
-  const blokken = SITE.films.map((f) => `
-    <figure class="film">
+  const blokken = SITE.films.map((f, i) => `
+    <figure class="film" data-nr="${i}">
       <div class="film-scherm">
-        <iframe src="${vimeoAdres(f.vimeo)}" title="${f.titel}"
-          allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+        <iframe src="${vimeoAdres(f.vimeo)}" title="${f.titel}" tabindex="-1"
+          allow="autoplay; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        <button class="film-klik" aria-label="${SITE.speelWoord} ${f.titel}">
+          <span class="label">${SITE.speelWoord}</span>
+        </button>
       </div>
       <figcaption>${f.titel}</figcaption>
     </figure>
   `).join("");
   podium.innerHTML = `<div class="films">${blokken}</div>`;
+
+  podium.querySelectorAll(".film").forEach((blok) => {
+    blok.querySelector(".film-klik").addEventListener("click", () => {
+      openFilm(SITE.films[blok.dataset.nr]);
+    });
+  });
 }
+
+// Groot scherm voor één film
+const filmGroot = document.createElement("div");
+filmGroot.className = "film-groot";
+document.body.appendChild(filmGroot);
+
+function openFilm(f) {
+  filmGroot.innerHTML = `
+    <div class="film-groot-inhoud">
+      <div class="film-scherm">
+        <iframe src="${vimeoAdres(f.vimeo)}&autoplay=1" title="${f.titel}"
+          allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="onderschrift">
+        <span>${f.titel}</span>
+        <button class="film-sluit">${SITE.sluitWoord}</button>
+      </div>
+    </div>
+  `;
+  filmGroot.classList.add("open");
+  filmGroot.querySelector(".film-sluit").addEventListener("click", sluitFilm);
+}
+
+function sluitFilm() {
+  filmGroot.classList.remove("open");
+  // Even wachten tot hij weg is, dan de video stoppen
+  setTimeout(() => { if (!filmGroot.classList.contains("open")) filmGroot.innerHTML = ""; }, 300);
+}
+
+// Klik naast de video om te sluiten
+filmGroot.addEventListener("click", (e) => {
+  if (e.target === filmGroot) sluitFilm();
+});
 
 // ---------- Pagina: info ----------
 function toonInfo() {
@@ -241,6 +285,7 @@ function toonInfo() {
 // ---------- Welke pagina laten we zien? ----------
 function route() {
   projectStap = null;
+  sluitFilm();
   const hash = location.hash.replace("#", "");
   if (hash === "info") toonInfo();
   else if (hash === "film") toonFilm();
@@ -253,6 +298,7 @@ window.addEventListener("hashchange", route);
 
 // Pijltjestoetsen in een project, Escape terug naar de lijst
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && filmGroot.classList.contains("open")) { sluitFilm(); return; }
   if (!projectStap) return;
   if (e.key === "ArrowRight") projectStap(1);
   if (e.key === "ArrowLeft") projectStap(-1);
