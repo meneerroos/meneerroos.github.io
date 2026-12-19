@@ -20,6 +20,9 @@ const SITE = {
   volgendeWoord: "Next",
   speelWoord: "Play",
   sluitWoord: "Close",
+  vorigeWoord: "Previous",
+  datumWoord: "Date",
+  plaatsWoord: "Location",
 
   /* ---------- INFO ---------- */
   // Elke regel tussen aanhalingstekens is een alinea
@@ -53,8 +56,49 @@ const SITE = {
   ],
 
   /* ---------- PROJECTEN ---------- */
-  // Elk project heeft een titel en een lijst met foto's
+  // Elk project heeft een titel en een lijst met foto's.
+  // Een project met soort: "collage" wordt een wand met polaroids.
   projecten: [
+    {
+      titel: "Kastland",
+      soort: "collage",
+
+      // true = voorbeeldfoto's van internet.
+      // Zet op false zodra je eigen foto's online staan.
+      voorbeeld: true,
+
+      // Waar je foto's staan en hoe ze heten.
+      // # wordt het nummer: "kast-#.jpg" wordt kast-1.jpg, kast-2.jpg ...
+      // Met nullen ervoor? Gebruik ###: "kast-###.jpg" wordt kast-001.jpg
+      map: "kastland/",
+      bestand: "kast-#.jpg",
+      aantal: 200,
+
+      // Kleine versies voor het raster (sneller). Laat leeg als je die niet hebt.
+      mapKlein: "",
+
+      // Naam onder elke polaroid als je zelf geen titel geeft: KAST 001, KAST 002 ...
+      naamPerFoto: "Kast",
+
+      // Wat er in het infovak staat als je per foto niets invult
+      standaard: {
+        datum: "2026",
+        plaats: "Nederland",
+        tekst: "",
+      },
+
+      // Info per foto. Het getal is het nummer van de foto.
+      // Je hoeft niet alles in te vullen. Wat leeg is, komt uit "standaard".
+      info: {
+        1: {
+          titel: "Kast 001",
+          datum: "12/03/2026",
+          plaats: "Amsterdam-Noord",
+          tekst: "Naast de bushalte. Iemand heeft er een sticker op geplakt.",
+        },
+        2: { plaats: "Utrecht", datum: "14/03/2026" },
+      },
+    },
     {
       titel: "Project Een",
       fotos: [
@@ -155,7 +199,7 @@ function toonProjecten() {
   bouwBalk("projecten");
   const items = SITE.projecten.map((p, i) => `
     <li><a href="#project/${i + 1}">
-      <span>${p.titel}</span><span class="aantal">${p.fotos.length}</span>
+      <span>${p.titel}</span><span class="aantal">${p.soort === "collage" ? p.aantal : p.fotos.length}</span>
     </a></li>
   `).join("");
   podium.innerHTML = `
@@ -172,6 +216,7 @@ function toonProject(index) {
   const project = SITE.projecten[index];
   if (!project) { location.hash = "#projecten"; return; }
   bouwBalk("projecten");
+  if (project.soort === "collage") { toonCollage(project); return; }
   fotoNummer = 0;
 
   podium.innerHTML = `
@@ -202,6 +247,170 @@ function toonProject(index) {
 }
 
 let projectStap = null;
+
+// ---------- Pagina: collage (polaroids) ----------
+const PER_PAGINA = 16;
+let collageToets = null;
+
+function vulNummerIn(patroon, n) {
+  return patroon.replace(/#+/, (m) => (m.length > 1 ? String(n).padStart(m.length, "0") : String(n)));
+}
+
+function collageFotos(p) {
+  if (p._lijst) return p._lijst;
+  const st = p.standaard || {};
+  const lijst = [];
+  for (let n = 1; n <= p.aantal; n++) {
+    const info = (p.info && p.info[n]) || {};
+    const groot = p.voorbeeld
+      ? `https://picsum.photos/seed/kast${n}/1000/1250`
+      : p.map + vulNummerIn(p.bestand, n);
+    const klein = p.voorbeeld
+      ? `https://picsum.photos/seed/kast${n}/400/500`
+      : p.mapKlein ? p.mapKlein + vulNummerIn(p.bestand, n) : groot;
+    lijst.push({
+      nr: n,
+      groot,
+      klein,
+      titel: info.titel || `${p.naamPerFoto || ""} ${String(n).padStart(3, "0")}`.trim(),
+      datum: info.datum || st.datum || "",
+      plaats: info.plaats || st.plaats || "",
+      tekst: info.tekst || st.tekst || "",
+    });
+  }
+  p._lijst = lijst;
+  return lijst;
+}
+
+function toonCollage(project) {
+  const fotos = collageFotos(project);
+  const paginas = Math.ceil(fotos.length / PER_PAGINA);
+  let pagina = 0;
+  let open = -1;   // nummer van de grote foto, -1 = dicht
+
+  podium.innerHTML = `
+    <div class="collage-wand">
+      <div class="collage"></div>
+      <div class="collage-balk">
+        <a href="#projecten">← ${SITE.menu.projecten}</a>
+        <span class="collage-titel">${project.titel}</span>
+        <span class="collage-blader">
+          <button class="c-vorige" aria-label="${SITE.vorigeWoord}">‹</button>
+          <span class="c-pagina"></span>
+          <button class="c-volgende" aria-label="${SITE.volgendeWoord}">›</button>
+        </span>
+      </div>
+    </div>
+  `;
+  const grid = podium.querySelector(".collage");
+  const paginaTekst = podium.querySelector(".c-pagina");
+
+  // Groot scherm met infovak
+  const groot = document.createElement("div");
+  groot.className = "kast-groot";
+  groot.innerHTML = `
+    <div class="kast-groot-inhoud">
+      <figure class="kast-foto"><img alt=""></figure>
+      <aside class="kast-info">
+        <p class="ki-nr"></p>
+        <h2 class="ki-titel"></h2>
+        <dl>
+          <dt>${SITE.datumWoord}</dt><dd class="ki-datum"></dd>
+          <dt>${SITE.plaatsWoord}</dt><dd class="ki-plaats"></dd>
+        </dl>
+        <p class="ki-tekst"></p>
+        <div class="ki-knoppen">
+          <button class="ki-vorige">‹ ${SITE.vorigeWoord}</button>
+          <button class="ki-volgende">${SITE.volgendeWoord} ›</button>
+        </div>
+        <button class="ki-sluit">${SITE.sluitWoord}</button>
+      </aside>
+    </div>
+  `;
+  podium.appendChild(groot);
+  const gImg = groot.querySelector("img");
+
+  function tekenPagina() {
+    const start = pagina * PER_PAGINA;
+    grid.classList.add("weg");
+    setTimeout(() => {
+      grid.innerHTML = fotos.slice(start, start + PER_PAGINA).map((f, i) => `
+        <button class="polaroid" data-i="${start + i}" style="--draai:${((f.nr * 37) % 7) - 3}">
+          <span class="pol-foto"><img src="${f.klein}" alt="${f.titel}" loading="lazy"></span>
+          <span class="pol-tekst"><span>${f.titel}</span><span>${f.datum}</span></span>
+        </button>
+      `).join("");
+      grid.querySelectorAll(".polaroid").forEach((k) =>
+        k.addEventListener("click", () => openGroot(Number(k.dataset.i))));
+      paginaTekst.textContent = `${pagina + 1} / ${paginas}`;
+      grid.classList.remove("weg");
+    }, grid.children.length ? 200 : 0);
+  }
+
+  function bladeren(stap) {
+    pagina = (pagina + stap + paginas) % paginas;
+    tekenPagina();
+  }
+
+  function openGroot(i) {
+    open = (i + fotos.length) % fotos.length;
+    const f = fotos[open];
+    gImg.classList.add("weg");
+    gImg.onload = () => gImg.classList.remove("weg");
+    gImg.src = f.groot;
+    gImg.alt = f.titel;
+    groot.querySelector(".ki-nr").textContent =
+      `${String(f.nr).padStart(3, "0")} / ${String(fotos.length).padStart(3, "0")}`;
+    groot.querySelector(".ki-titel").textContent = f.titel;
+    groot.querySelector(".ki-datum").textContent = f.datum || "–";
+    groot.querySelector(".ki-plaats").textContent = f.plaats || "–";
+    groot.querySelector(".ki-tekst").textContent = f.tekst;
+    groot.classList.add("open");
+    laadVooruit(fotos[(open + 1) % fotos.length].groot);
+  }
+
+  function sluitGroot() {
+    groot.classList.remove("open");
+    // Spring naar de pagina van de laatste foto die je bekeek
+    const p = Math.floor(open / PER_PAGINA);
+    open = -1;
+    if (p !== pagina) { pagina = p; tekenPagina(); }
+  }
+
+  podium.querySelector(".c-vorige").addEventListener("click", () => bladeren(-1));
+  podium.querySelector(".c-volgende").addEventListener("click", () => bladeren(1));
+  groot.querySelector(".ki-vorige").addEventListener("click", () => openGroot(open - 1));
+  groot.querySelector(".ki-volgende").addEventListener("click", () => openGroot(open + 1));
+  groot.querySelector(".ki-sluit").addEventListener("click", sluitGroot);
+  groot.addEventListener("click", (e) => {
+    if (e.target === groot || e.target.classList.contains("kast-groot-inhoud")) sluitGroot();
+  });
+
+  // Vegen op de telefoon
+  let startX = 0;
+  const veeg = (doel, links, rechts) => {
+    doel.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; }, { passive: true });
+    doel.addEventListener("touchend", (e) => {
+      const d = e.changedTouches[0].clientX - startX;
+      if (Math.abs(d) > 50) (d < 0 ? links : rechts)();
+    });
+  };
+  veeg(groot, () => openGroot(open + 1), () => openGroot(open - 1));
+
+  collageToets = (e) => {
+    if (open >= 0) {
+      if (e.key === "ArrowRight") openGroot(open + 1);
+      if (e.key === "ArrowLeft") openGroot(open - 1);
+      if (e.key === "Escape") sluitGroot();
+    } else {
+      if (e.key === "ArrowRight") bladeren(1);
+      if (e.key === "ArrowLeft") bladeren(-1);
+      if (e.key === "Escape") location.hash = "#projecten";
+    }
+  };
+
+  tekenPagina();
+}
 
 // ---------- Pagina: film ----------
 function vimeoAdres(link) {
@@ -341,6 +550,7 @@ function toonInfo() {
 // ---------- Welke pagina laten we zien? ----------
 function route() {
   projectStap = null;
+  collageToets = null;
   filmFormaten = [];
   sluitFilm();
   const hash = location.hash.replace("#", "");
@@ -356,6 +566,7 @@ window.addEventListener("hashchange", route);
 // Pijltjestoetsen in een project, Escape terug naar de lijst
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && filmGroot.classList.contains("open")) { sluitFilm(); return; }
+  if (collageToets) { collageToets(e); return; }
   if (!projectStap) return;
   if (e.key === "ArrowRight") projectStap(1);
   if (e.key === "ArrowLeft") projectStap(-1);

@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;500&family=Roboto+Mono:wght@400;500&display=swap");
 /* ===== Basis ===== */
 :root {
   --wit: #fff;
@@ -241,6 +241,218 @@ a { color: inherit; text-decoration: none; }
   color: var(--grijs);
 }
 
+/* ===== Collage met polaroids ===== */
+.collage-wand {
+  --pol-gat: clamp(8px, 1.4vh, 16px);
+  /* Hoogte van één polaroid: 4 rijen passen precies tussen boven en menu */
+  --pol-h: calc((100dvh - var(--balk-hoog) - 110px - 3 * var(--pol-gat)) / 4);
+  --pol-b: calc(var(--pol-h) * 0.74);
+  --pol-kaart: #f4f1ea;
+  --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.collage {
+  display: grid;
+  grid-template-columns: repeat(4, var(--pol-b));
+  gap: var(--pol-gat);
+  transition: opacity 0.2s ease;
+}
+
+.collage.weg { opacity: 0; }
+
+.polaroid {
+  width: var(--pol-b);
+  height: var(--pol-h);
+  padding: 6% 6% 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--pol-kaart);
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--zwart);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.06);
+  transform: rotate(calc(var(--draai) * 0.25deg));
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.polaroid:hover {
+  transform: rotate(0deg) translateY(-3px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 10px 24px rgba(0, 0, 0, 0.1);
+}
+
+.pol-foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #ddd;
+}
+
+.pol-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.9);
+}
+
+.pol-tekst {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: clamp(6px, calc(var(--pol-h) * 0.042), 10px);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pol-tekst span:first-child { overflow: hidden; text-overflow: ellipsis; }
+
+.collage-balk {
+  width: calc(4 * var(--pol-b) + 3 * var(--pol-gat));
+  margin-top: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  text-transform: uppercase;
+  color: var(--grijs);
+}
+
+.collage-balk a:hover,
+.collage-blader button:hover { color: var(--zwart); }
+
+.collage-titel { color: var(--zwart); }
+
+.collage-blader { display: flex; align-items: center; gap: 10px; }
+
+.collage-blader button {
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--grijs);
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+/* Grote foto met infovak */
+.kast-groot {
+  position: fixed;
+  inset: 0 0 var(--balk-hoog) 0;
+  background: var(--wit);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s;
+  z-index: 40;
+}
+
+.kast-groot.open { opacity: 1; visibility: visible; }
+
+.kast-groot-inhoud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  width: 100%;
+  height: 100%;
+  padding: 40px;
+}
+
+.kast-foto {
+  background: var(--pol-kaart, #f4f1ea);
+  padding: 18px 18px 56px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.1);
+  line-height: 0;
+  transform: scale(0.97);
+  transition: transform 0.35s ease;
+}
+
+.kast-groot.open .kast-foto { transform: scale(1); }
+
+.kast-foto img {
+  max-width: 52vw;
+  max-height: calc(100dvh - 180px);
+  transition: opacity 0.25s ease;
+}
+
+.kast-foto img.weg { opacity: 0; }
+
+.kast-info {
+  width: 280px;
+  border: 1px solid var(--zwart);
+  padding: 22px 22px 18px;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ki-nr { color: var(--grijs); margin-bottom: 14px; }
+
+.ki-titel {
+  font-family: var(--font);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  margin-bottom: 18px;
+}
+
+.kast-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.15);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.kast-info dt { color: var(--grijs); }
+
+.ki-tekst {
+  margin-top: 14px;
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.ki-tekst:empty { display: none; }
+
+.ki-knoppen {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+
+.kast-info button {
+  background: none;
+  border: 0;
+  font: inherit;
+  text-transform: uppercase;
+  color: var(--grijs);
+  cursor: pointer;
+  padding: 0;
+}
+
+.kast-info button:hover { color: var(--zwart); }
+
+.ki-sluit { margin-top: 10px; }
+
 /* ===== Menubalk onderaan ===== */
 .balk {
   position: fixed;
@@ -276,6 +488,36 @@ a { color: inherit; text-decoration: none; }
   }
 
   body { font-size: 14px; }
+
+  /* Collage op de telefoon: twee kolommen, scrollen */
+  .collage-wand {
+    --pol-b: 42vw;
+    --pol-h: calc(42vw / 0.74);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 20px 0;
+    justify-content: flex-start;
+  }
+
+  .collage { grid-template-columns: repeat(2, var(--pol-b)); }
+
+  .collage-balk { width: calc(2 * var(--pol-b) + var(--pol-gat)); font-size: 11px; }
+
+  .kast-groot-inhoud {
+    flex-direction: column;
+    gap: 18px;
+    padding: 20px;
+    overflow-y: auto;
+    justify-content: flex-start;
+  }
+
+  .kast-foto { padding: 10px 10px 30px; }
+
+  .kast-foto img { max-width: 80vw; max-height: 55dvh; }
+
+  .kast-info { width: 100%; max-width: 360px; padding: 16px; }
+
+  .ki-titel { font-size: 20px; margin-bottom: 12px; }
 
   .films {
     flex-direction: column;
