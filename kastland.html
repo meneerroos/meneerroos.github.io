@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kastland | Meneer Roos</title>
+  <meta name="description" content="Kastland, een fotoproject van Meneer Roos.">
+  <link rel="icon" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+/* ===== Basis ===== */
+:root {
+  --wit: #fff;
+  --zwart: #111;
+  --grijs: #9a9a9a;
+  --kaart: #f3f1ec;
+  --font: "Roboto Condensed", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Roboto Mono", ui-monospace, Menlo, monospace;
+
+  /* Raster: 5 kolommen, 2 rijen */
+  --kolommen: 5;
+  --gat-x: clamp(14px, 2.4vw, 40px);
+  --gat-y: clamp(12px, 2.6vh, 28px);
+  /* Een polaroid is zo groot als past: in de breedte én in de hoogte */
+  --pol-h: min(
+    calc((100dvh - 190px - var(--gat-y)) / 2),
+    calc((88vw - 4 * var(--gat-x)) / 5 / 0.745)
+  );
+  --pol-b: calc(var(--pol-h) * 0.745);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font);
+  background: var(--wit);
+  color: var(--zwart);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+/* ===== De wand ===== */
+.wand {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.45s ease, filter 0.45s ease;
+}
+
+body.open .wand {
+  opacity: 0.22;
+  filter: grayscale(0.3);
+}
+
+.raster {
+  display: grid;
+  grid-template-columns: repeat(var(--kolommen), var(--pol-b));
+  gap: var(--gat-y) var(--gat-x);
+  transition: opacity 0.25s ease;
+}
+
+.raster.weg { opacity: 0; }
+
+/* Polaroid */
+.pol {
+  width: var(--pol-b);
+  height: var(--pol-h);
+  padding: calc(var(--pol-b) * 0.04) calc(var(--pol-b) * 0.04) 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--kaart);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 18px rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.pol:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 14px 30px rgba(0, 0, 0, 0.1);
+}
+
+.pol.verstopt { visibility: hidden; }
+
+.pol-foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #dfe3e3;
+}
+
+.pol-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pol-tekst {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: clamp(7px, calc(var(--pol-h) * 0.04), 12px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pol-tekst span:first-child { overflow: hidden; text-overflow: ellipsis; }
+
+/* Onderbalk: titel en bladeren */
+.onder {
+  width: calc(var(--kolommen) * var(--pol-b) + (var(--kolommen) - 1) * var(--gat-x));
+  margin-top: clamp(20px, 4vh, 40px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18%;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.blader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--grijs);
+}
+
+.blader button {
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 4px;
+  color: var(--grijs);
+  transition: color 0.2s;
+}
+
+.blader button:hover { color: var(--zwart); }
+
+/* ===== Wisselen tussen wand en kaart ===== */
+.wissel {
+  display: flex;
+  gap: 14px;
+  color: var(--grijs);
+}
+
+.wissel button {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--grijs);
+  transition: color 0.2s;
+}
+
+.wissel button:hover,
+.wissel button.actief { color: var(--zwart); }
+
+.kaartvak {
+  display: none;
+  position: relative;
+  width: calc(var(--kolommen) * var(--pol-b) + (var(--kolommen) - 1) * var(--gat-x));
+  height: calc(2 * var(--pol-h) + var(--gat-y));
+}
+
+body.kaartmodus .raster { display: none; }
+body.kaartmodus .kaartvak { display: block; }
+body.kaartmodus .blader { visibility: hidden; }
+
+#kaart {
+  position: absolute;
+  inset: 0;
+  background: var(--kaart);
+}
+
+/* Kaart rustig en grijs houden */
+#kaart .leaflet-tile-pane { filter: grayscale(1) contrast(0.95); }
+
+.leaflet-container { font-family: var(--mono); }
+
+.leaflet-control-zoom a {
+  font-family: var(--font) !important;
+  color: var(--zwart) !important;
+  border-radius: 0 !important;
+}
+
+.leaflet-bar { border-radius: 0 !important; box-shadow: none !important; border: 1px solid var(--zwart) !important; }
+
+.leaflet-control-attribution { font-size: 9px !important; background: rgba(255,255,255,0.8) !important; }
+
+/* Label bij het zweven over een punt */
+.leaflet-tooltip.punt-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--wit);
+  border: 1px solid var(--zwart);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 3px 7px;
+  color: var(--zwart);
+}
+
+.leaflet-tooltip.punt-label::before { display: none; }
+
+/* Infovak bij een punt */
+.punt-info {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(8px);
+}
+
+.punt-info.zichtbaar { opacity: 1; pointer-events: auto; transform: none; }
+
+/* Kleine polaroid in de hoek van het infovak */
+.punt-info { position: absolute; }
+
+.punt-info .p-nr,
+.punt-info .p-titel { padding-right: 76px; }
+
+.p-thumb {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 62px;
+  padding: 4px 4px 12px;
+  background: var(--kaart);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 10px rgba(0, 0, 0, 0.1);
+  transform: rotate(2deg);
+  transition: transform 0.25s ease;
+}
+
+.p-thumb:hover { transform: rotate(0deg) scale(1.06); }
+
+.p-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: #dfe3e3;
+}
+
+.punt-info a {
+  color: var(--zwart);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+
+/* ===== Grote weergave ===== */
+.groot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 3vw, 40px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.open .groot { visibility: visible; pointer-events: auto; }
+
+.groot-pol {
+  background: var(--kaart);
+  padding: 12px 12px 36px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08), 0 24px 60px rgba(0, 0, 0, 0.14);
+  line-height: 0;
+  transform-origin: top left;
+  cursor: pointer;
+}
+
+.groot-pol img {
+  display: block;
+  height: min(60dvh, 620px);
+  width: auto;
+  max-width: 44vw;
+  object-fit: cover;
+  transition: opacity 0.25s ease;
+}
+
+.groot-pol img.weg { opacity: 0; }
+
+/* Infovak */
+.info {
+  width: clamp(200px, 17vw, 260px);
+  background: var(--wit);
+  border: 1px solid var(--zwart);
+  padding: 18px 18px 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+body.open.klaar .groot .info { opacity: 1; transform: none; }
+.punt-info.info.zichtbaar { opacity: 1; transform: none; }
+
+.i-nr { color: var(--grijs); margin-bottom: 12px; }
+
+.i-titel {
+  font-family: var(--font);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.info dt { color: var(--grijs); }
+
+.i-tekst {
+  margin-top: 12px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.i-tekst:empty { display: none; }
+
+.i-knoppen {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.info button {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--grijs);
+  transition: color 0.2s;
+}
+
+.info button:hover { color: var(--zwart); }
+
+.i-sluit { margin-top: 8px; }
+
+/* Link naar kaart of foto */
+.info .link-knop {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--zwart);
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 1px;
+}
+
+.info .link-knop:hover { color: var(--grijs); }
+
+/* ===== Openingspagina ===== */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--wit);
+  overflow: hidden;
+  cursor: pointer;
+  transition: opacity 0.7s ease;
+}
+
+.intro.weg { opacity: 0; pointer-events: none; }
+
+/* De poster: staand, zo groot als past, in het midden */
+.poster {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: calc(100dvh - 48px);
+  aspect-ratio: 2 / 3;
+  max-width: calc(100vw - 48px);
+  translate: -50% -50%;
+  transform-origin: 49.01% 59.35%;   /* het deurtje van de kast */
+
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+}
+
+.poster img {
+  position: absolute;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.poster .p-heel { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Scherpe uitsnede van de kast, precies over de kast in de poster */
+.poster .p-kast {
+  left: 35.714%;
+  top: 49.745%;
+  width: 28.699%;
+  height: 19.983%;
+}
+
+/* ----- Logo, letter voor letter ----- */
+.logo-laag {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Het vlak waarin het hele logo staat (zelfde plek als in je PSD) */
+.logo-letters {
+  position: absolute;
+  left: 15.144%;
+  top: 9.343%;
+  width: 70.913%;
+  height: 28.365%;
+}
+
+/* Elke letter is een venstertje waar de letter van onderen in schuift */
+.letter {
+  position: absolute;
+  overflow: hidden;
+}
+
+.letter .in {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateY(105%);
+}
+
+.letter img {
+  position: absolute;
+  height: auto;
+  max-width: none;
+}
+
+.copyright {
+  position: absolute;
+  left: 20.096%;
+  top: 35.433%;
+  width: 24.135%;
+  height: 1.186%;
+  opacity: 0;
+  transform: translateY(40%);
+}
+
+.copyright img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* De animatie start zodra de pagina klaar is */
+.opening-start .letter .in {
+  animation: omhoog 1s cubic-bezier(.2, .8, .2, 1) forwards;
+  animation-delay: var(--wacht);
+}
+
+.opening-start .copyright {
+  animation: verschijn 0.9s ease forwards;
+  animation-delay: 1.45s;
+}
+
+.poster .foto { position: absolute; inset: 0; }
+
+.opening-start .foto {
+  animation: rustig 2.4s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes omhoog { to { transform: translateY(0); } }
+@keyframes verschijn { to { opacity: 1; transform: none; } }
+@keyframes rustig { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+.intro-hint { opacity: 0; transition: opacity 0.6s ease; }
+.opening-start .intro-hint { animation: hintaan 0.8s ease 2.1s forwards, knipper 2.4s ease-in-out 2.9s infinite; }
+@keyframes hintaan { to { opacity: 1; } }
+
+/* Geen beweging als iemand dat heeft uitgezet op zijn apparaat */
+@media (prefers-reduced-motion: reduce) {
+  .letter .in, .copyright { transform: none !important; opacity: 1 !important; animation: none !important; }
+}
+
+/* Zachte overgang naar wit aan het einde van de zoom */
+.intro-wit {
+  position: absolute;
+  inset: 0;
+  background: var(--wit);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grijs);
+}
+
+@keyframes knipper { 50% { opacity: 0.35; } }
+
+body.bij-opening { overflow: hidden; }
+body.bij-opening .wand { opacity: 0; }
+.wand { transition: opacity 0.8s ease, filter 0.45s ease; }
+
+/* ===== Telefoon ===== */
+@media (max-width: 700px) {
+  /* Op de telefoon vult de poster het hele scherm */
+  .poster { height: 100dvh; max-width: none; width: auto; box-shadow: none; }
+  .intro-hint { color: #fff; text-shadow: 0 0 8px rgba(0,0,0,0.4); }
+
+  :root {
+    --kolommen: 2;
+    --gat-x: 12px;
+    --gat-y: 14px;
+    --pol-b: 43vw;
+    --pol-h: calc(43vw / 0.745);
+  }
+
+  body { overflow: auto; }
+
+  .wand {
+    position: static;
+    min-height: 100%;
+    padding: 24px 0 32px;
+    justify-content: flex-start;
+  }
+
+  .onder { gap: 8%; font-size: 13px; flex-wrap: wrap; }
+
+  .kaartvak { height: 70dvh; }
+
+  .punt-info { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
+
+  .groot {
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  body.open .wand { opacity: 0.12; }
+
+  .groot-pol { padding: 8px 8px 24px; }
+
+  .groot-pol img { height: auto; width: 100%; max-width: 78vw; max-height: 55dvh; }
+
+  .info { width: 100%; max-width: 330px; transform: translateY(-8px); }
+}
+  </style>
+</head>
+<body class="bij-opening">
+
+  <!-- Openingspagina: de poster, waar je de kast in zoomt -->
+  <div class="intro" role="button" aria-label="Ga naar binnen">
+    <div class="poster">
+      <div class="foto">
+        <img class="p-heel" src="kastland-bg.jpg" alt="Kastland, Meneer Roos">
+        <img class="p-kast" src="kastland-cover-kast.jpg" alt="">
+      </div>
+      <div class="logo-laag" aria-hidden="true">
+        <div class="logo-letters"></div>
+        <div class="copyright"><img src="kastland-copyright.png" alt=""></div>
+      </div>
+    </div>
+    <div class="intro-wit"></div>
+    <p class="intro-hint">Scroll of klik om naar binnen te gaan</p>
+  </div>
+
+  <main class="wand">
+    <div class="raster"></div>
+    <div class="kaartvak">
+      <div id="kaart"></div>
+      <aside class="info punt-info">
+        <button class="p-thumb" aria-label="Bekijk foto"><img alt=""></button>
+        <p class="p-nr i-nr"></p>
+        <h2 class="p-titel i-titel"></h2>
+        <dl>
+          <dt>Lat</dt><dd class="p-lat"></dd>
+          <dt>Lng</dt><dd class="p-lng"></dd>
+        </dl>
+        <button class="p-foto link-knop"></button>
+        <div class="i-knoppen">
+          <a class="p-link" href="#" target="_blank" rel="noopener"></a>
+          <button class="p-sluit"></button>
+        </div>
+      </aside>
+    </div>
+    <div class="onder">
+      <span class="titel"></span>
+      <span class="wissel">
+        <button class="w-wand actief"></button>
+        <button class="w-kaart"></button>
+      </span>
+      <span class="blader">
+        <button class="b-vorige" aria-label="Vorige pagina">‹</button>
+        <span class="pagina"></span>
+        <button class="b-volgende" aria-label="Volgende pagina">›</button>
+      </span>
+    </div>
+  </main>
+
+  <div class="groot" aria-hidden="true">
+    <figure class="groot-pol"><img alt=""></figure>
+    <aside class="info">
+      <p class="i-nr"></p>
+      <h2 class="i-titel"></h2>
+      <dl>
+        <dt class="w-datum"></dt><dd class="i-datum"></dd>
+        <dt class="w-plaats"></dt><dd class="i-plaats"></dd>
+      </dl>
+      <p class="i-tekst"></p>
+      <button class="i-kaart link-knop"></button>
+      <div class="i-knoppen">
+        <button class="i-vorige"></button>
+        <button class="i-volgende"></button>
+      </div>
+      <button class="i-sluit"></button>
+    </aside>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+/* =========================================================
+   KASTLAND
+   Alles wat je kunt aanpassen staat in dit blok.
+   Let op: laat de aanhalingstekens en komma's staan.
+   ========================================================= */
+
+const PROJECT = {
+  titel: "Kastland",
+
+  // true = voorbeeldfoto's van internet.
+  // Zet op false zodra je eigen foto's online staan.
+  voorbeeld: true,
+
+  // Waar je foto's staan en hoe ze heten.
+  // # wordt het nummer: "kast-#.jpg" wordt kast-1.jpg, kast-2.jpg ...
+  // Met nullen ervoor? Gebruik ###: "kast-###.jpg" wordt kast-001.jpg
+  // Het aantal foto's is gelijk aan het aantal punten op de kaart (zie PUNTEN).
+  // Foto 1 hoort bij punt 1, foto 2 bij punt 2, enzovoort.
+  map: "kastland/",
+  bestand: "kast-#.jpg",
+
+  // Kleine versies voor de wand (sneller). Laat leeg als je die niet hebt.
+  mapKlein: "",
+
+  // Hoeveel polaroids per pagina (5 kolommen x 2 rijen)
+  perPagina: 10,
+
+  // Naam onder elke polaroid als je zelf geen titel geeft: KAST 001, KAST 002 ...
+  naamPerFoto: "Kast",
+
+  // Wat er in het infovak staat als je per foto niets invult
+  standaard: {
+    datum: "2026",
+    plaats: "Nederland",
+    tekst: "",
+  },
+
+  // Info per foto. Het getal is het nummer van de foto.
+  // Je hoeft niet alles in te vullen. Wat leeg is, komt uit "standaard".
+  info: {
+    1: {
+      titel: "Kast 001",
+      datum: "12/03/2026",
+      plaats: "Amsterdam-Noord",
+      tekst: "Naast de bushalte. Iemand heeft er een sticker op geplakt.",
+    },
+    2: { plaats: "Utrecht", datum: "14/03/2026" },
+  },
+};
+
+// Sleutel voor de kaart (gratis, aan te vragen op carto.com/basemaps/apikey)
+// Plak hem tussen de aanhalingstekens.
+const KAARTSLEUTEL = "cb1_5t26_1_d96bd8fd96afc63209b2ad21";
+
+// Alle plekken op de kaart: [nummer, breedtegraad, lengtegraad, notitie]
+// Komt uit je Google Maps-lijst "Grijs kastje".
+const PUNTEN = [
+    [1, 52.224208, 4.485129, ""],
+    [2, 51.438503, 5.479459, "Eindhoven I"],
+    [3, 51.438722, 5.479187, "Eindhoven II"],
+    [4, 52.358316, 4.605069, "Heemstede I"],
+    [5, 52.35774, 4.604806, "Heemstede II"],
+    [6, 52.356342, 4.604581, "Heemstede III"],
+    [7, 52.379141, 4.903121, "Amsterdam IJ I"],
+    [8, 52.380281, 4.900082, "Amsterdam IJ II"],
+    [9, 52.375799, 4.893181, "Amsterdam IV"],
+    [10, 52.37167, 4.892718, "Amsterdam V"],
+    [11, 52.367502, 4.893278, "Amsterdam VI"],
+    [12, 52.367287, 4.89279, "Ams VII"],
+    [13, 52.366726, 4.888658, "Ams VIII"],
+    [14, 52.366393, 4.889337, "Ams 9"],
+    [15, 52.364843, 4.890027, "10"],
+    [16, 52.362271, 4.887046, "11"],
+    [17, 52.360765, 4.885935, "12"],
+    [18, 52.360966, 4.885563, "13"],
+    [19, 52.361267, 4.885969, "Tunnel rijksmuseum"],
+    [20, 52.357853, 4.879227, "14"],
+    [21, 52.361997, 4.878604, "Mooi wit Ams"],
+    [22, 52.362057, 4.878668, "Lelijk wit"],
+    [23, 52.358252, 4.868406, "Vondelpark"],
+    [24, 52.360745, 4.88268, "PC Hooft"],
+    [25, 52.374173, 4.898587, "Zoek exacte coordinaten"],
+    [26, 52.373802, 4.896608, "Olifantenganf"],
+    [27, 52.373773, 4.895883, "W139"],
+    [28, 52.373297, 4.895002, "Achterzijde Bijenkorf"],
+    [29, 52.070503, 4.323067, "DH1"],
+    [30, 52.070133, 4.321623, "DH2"],
+    [31, 52.070512, 4.322419, "DH3"],
+    [32, 52.07586, 4.311114, "Dh4"],
+    [33, 52.07503, 4.308205, "dh5"],
+    [34, 52.076472, 4.30826, "dh6"],
+    [35, 52.077206, 4.307806, "dh7"],
+    [36, 52.077462, 4.308424, "dh8"],
+    [37, 52.079023, 4.310924, "dh9"],
+    [38, 52.079265, 4.310617, "dh10"],
+    [39, 52.080141, 4.310483, "dh11"],
+    [40, 52.080158, 4.31039, "dh12"],
+    [41, 52.081546, 4.307189, "dh-2"],
+    [42, 52.114869, 4.282994, "scheveningen i"],
+    [43, 52.113877, 4.281976, "scheveningen ii"],
+    [44, 52.108675, 4.272186, "Prullenbak ter bewerking"],
+    [45, 52.108889, 4.273657, "Prullenbak II ter bewerking"],
+    [46, 52.110179, 4.276653, "Scheveningen kast"],
+    [47, 52.109833, 4.277314, "Scheveningen Kastje II"],
+    [48, 52.110012, 4.276656, "Scheveningen kastje III"],
+    [49, 52.111192, 4.278202, "Scheveningen kastje 4"],
+    [50, 52.111137, 4.278409, "Scheveningen kastje 5"],
+    [51, 52.111633, 4.277868, "Scheveningen 6"],
+    [52, 52.112502, 4.279394, "Scheveningen 6"],
+    [53, 52.113507, 4.279925, "Scheveningen 7"],
+    [54, 52.297937, 4.663597, "Hoofddorp 1"],
+    [55, 52.298305, 4.664453, "Hoofddorp 2"],
+    [56, 52.298481, 4.664206, "Hoofddorp 3"],
+    [57, 52.145841, 4.475944, "Leiden I"],
+    [58, 52.147428, 4.476752, "Leiden 2/3"],
+    [59, 52.147491, 4.47661, "Leide 1/3"],
+    [60, 52.147411, 4.47654, "Leiden 3/3"],
+    [61, 52.148652, 4.486883, "leiden spoor i"],
+    [62, 52.14856, 4.486446, "leiden 6"],
+    [63, 52.159494, 4.491748, "leiden 8"],
+    [64, 52.160001, 4.491539, "leiden 7"],
+    [65, 52.159738, 4.493068, "leiden 9"],
+    [66, 52.159659, 4.491555, "leiden 10"],
+    [67, 52.159047, 4.489554, "leiden11"],
+    [68, 52.146917, 4.477676, "leiden12"],
+    [69, 52.362922, 4.883321, "Amsterdam N1"],
+    [70, 52.368945, 4.879113, "Ams N2"],
+    [71, 52.368921, 4.879022, "AMS N3"],
+    [72, 52.368856, 4.882401, "Ams N4"],
+    [73, 52.369098, 4.882439, "Ams N5"],
+    [74, 52.369335, 4.882435, ""],
+    [75, 52.36929, 4.882329, ""],
+    [76, 52.369458, 4.882348, "Groen"],
+    [77, 52.365117, 4.880066, ""],
+    [78, 52.365054, 4.880483, ""],
+    [79, 52.356095, 4.893217, "1919"],
+    [80, 52.355913, 4.89307, ""],
+    [81, 52.355857, 4.892949, ""],
+    [82, 52.355948, 4.892894, ""],
+    [83, 52.356048, 4.892112, ""],
+    [84, 52.35599, 4.890418, ""],
+    [85, 52.355572, 4.890858, ""],
+    [86, 52.355595, 4.891368, ""],
+    [87, 52.355714, 4.891978, ""],
+    [88, 52.355498, 4.892801, ""],
+    [89, 52.355669, 4.894509, ""],
+    [90, 52.355885, 4.894627, ""],
+    [91, 52.355833, 4.895007, ""],
+    [92, 52.356258, 4.896149, ""],
+    [93, 52.356332, 4.896414, ""],
+    [94, 52.356437, 4.896777, ""],
+    [95, 52.356503, 4.896984, ""],
+    [96, 52.356356, 4.897084, ""],
+    [97, 52.356689, 4.897181, ""],
+    [98, 52.356923, 4.89724, "baksteen misplaatst"],
+    [99, 52.357114, 4.896187, ""],
+    [100, 52.357209, 4.894623, ""],
+    [101, 52.356754, 4.892743, ""],
+    [102, 51.923212, 4.469863, ""],
+    [103, 51.922834, 4.470867, ""],
+    [104, 51.921578, 4.471743, ""],
+    [105, 51.921633, 4.473993, ""],
+    [106, 51.920907, 4.479222, ""],
+    [107, 51.920424, 4.479759, ""],
+    [108, 51.919894, 4.479478, ""],
+    [109, 51.919485, 4.479433, ""],
+    [110, 51.918304, 4.481229, ""],
+    [111, 51.918226, 4.481564, ""],
+    [112, 51.917771, 4.481808, ""],
+    [113, 51.917878, 4.481765, ""],
+    [114, 51.917786, 4.481941, ""],
+    [115, 51.91655, 4.482598, ""],
+    [116, 51.916594, 4.482936, ""],
+    [117, 51.916911, 4.482968, ""],
+    [118, 51.917041, 4.48392, ""],
+    [119, 51.917026, 4.483837, ""],
+    [120, 51.915292, 4.48255, ""],
+    [121, 51.914338, 4.482594, ""],
+    [122, 51.912148, 4.482241, ""],
+    [123, 51.908571, 4.488582, ""],
+    [124, 51.907998, 4.489879, ""],
+    [125, 51.907333, 4.490372, ""],
+    [126, 51.919733, 4.477188, ""],
+    [127, 51.920411, 4.483982, ""],
+    [128, 51.658232, 5.615656, ""],
+    [129, 51.658318, 5.613293, ""],
+    [130, 51.658256, 5.613196, ""],
+    [131, 51.657593, 5.612589, ""],
+    [132, 51.656995, 5.616985, ""],
+    [133, 51.6567, 5.617545, ""],
+    [134, 51.657792, 5.61802, ""],
+    [135, 51.658578, 5.618254, ""],
+    [136, 51.690257, 5.296379, ""],
+    [137, 51.69028, 5.296711, ""],
+    [138, 51.690402, 5.300387, ""],
+    [139, 51.689958, 5.299197, ""],
+    [140, 51.689893, 5.30127, ""],
+    [141, 51.689835, 5.301088, ""],
+    [142, 51.689336, 5.301529, ""],
+    [143, 51.689023, 5.304716, ""],
+    [144, 51.593947, 4.779356, ""],
+    [145, 51.592463, 4.779905, ""],
+    [146, 51.590586, 4.777155, ""],
+    [147, 51.590245, 4.776375, ""],
+    [148, 51.588839, 4.775735, ""],
+    [149, 51.58625, 4.776565, ""],
+    [150, 51.586117, 4.776604, ""],
+    [151, 51.583967, 4.777373, ""],
+    [152, 51.583945, 4.777387, ""],
+    [153, 52.093032, 5.112328, ""],
+    [154, 52.09304, 5.112375, ""],
+    [155, 52.093002, 5.1144, ""],
+    [156, 52.092567, 5.114904, ""],
+    [157, 52.091466, 5.11574, ""],
+    [158, 52.090809, 5.116712, ""],
+    [159, 52.091634, 5.117391, ""],
+    [160, 52.091828, 5.116809, ""],
+    [161, 52.092962, 5.118284, ""],
+    [162, 52.092732, 5.1218, ""],
+    [163, 52.091963, 5.122497, ""],
+    [164, 52.09191, 5.122447, ""],
+    [165, 52.091244, 5.122267, ""],
+    [166, 52.090058, 5.119414, ""],
+    [167, 52.090023, 5.116924, ""],
+    [168, 52.089923, 5.116466, ""],
+    [169, 52.089082, 5.114666, ""],
+    [170, 52.088953, 5.114808, ""],
+    [171, 52.088852, 5.113596, ""],
+    [172, 52.089096, 5.112403, ""],
+    [173, 52.335933, 4.870639, "nepkast"],
+    [174, 52.362105, 4.910259, ""],
+    [175, 52.157401, 4.470771, ""],
+    [176, 52.158954, 4.471282, ""],
+    [177, 52.154495, 4.471833, ""],
+    [178, 52.050063, 4.346438, ""],
+    [179, 51.691134, 5.17927, ""],
+    [180, 52.377936, 4.896865, ""],
+    [181, 52.372398, 4.901802, ""],
+    [182, 52.372143, 4.902355, ""],
+    [183, 52.371993, 4.902672, ""],
+    [184, 52.370906, 4.904375, ""],
+    [185, 52.370354, 4.90436, ""],
+    [186, 52.370145, 4.904078, ""],
+    [187, 52.368858, 4.902125, ""],
+    [188, 52.368015, 4.899199, ""],
+    [189, 52.3669, 4.900792, ""],
+    [190, 52.366437, 4.897256, ""],
+    [191, 52.363037, 4.911012, ""],
+    [192, 52.388098, 4.631609, ""],
+    [193, 52.388997, 4.631038, ""],
+    [194, 52.389043, 4.630753, ""],
+    [195, 52.386158, 4.630872, ""],
+    [196, 52.377673, 4.625553, ""],
+    [197, 52.377594, 4.626239, ""],
+    [198, 52.375813, 4.627495, ""],
+    [199, 52.375693, 4.627613, ""],
+    [200, 52.379559, 4.631192, ""],
+    [201, 52.371246, 4.640341, ""],
+    [202, 52.351456, 4.652203, ""],
+    [203, 52.007611, 4.357755, ""],
+    [204, 52.007678, 4.357741, ""],
+    [205, 52.007342, 4.357667, ""],
+    [206, 52.007929, 4.357489, ""],
+    [207, 52.009315, 4.355758, ""],
+    [208, 52.010315, 4.357447, ""],
+    [209, 52.360306, 4.92878, "door auto"],
+    [210, 52.360169, 4.928228, ""],
+    [211, 52.360057, 4.927764, "banksy stuk"],
+    [212, 52.359356, 4.925436, ""],
+    [213, 52.359849, 4.925587, ""],
+    [214, 52.360189, 4.925507, ""],
+    [215, 52.360004, 4.924816, ""],
+    [216, 52.360418, 4.915956, ""],
+    [217, 52.361253, 4.915223, ""],
+    [218, 52.361978, 4.915107, ""],
+    [219, 52.362285, 4.914764, ""],
+    [220, 52.362137, 4.91344, ""],
+    [221, 52.362185, 4.913681, ""],
+    [222, 52.362477, 4.913405, ""],
+    [223, 52.023972, 4.351528, ""],
+    [224, 52.023921, 4.351428, ""],
+    [225, 52.039431, 4.36923, ""],
+    [226, 52.039849, 4.370773, ""],
+    [227, 52.040134, 4.370263, ""],
+    [228, 51.476697, 5.494866, ""],
+    [229, 51.516494, 5.439598, ""],
+    [230, 52.373711, 5.220585, ""],
+    [231, 52.37354, 5.220499, ""],
+    [232, 52.373688, 5.221022, ""],
+    [233, 52.371873, 5.2205, ""],
+    [234, 52.371308, 5.219747, ""],
+    [235, 52.367973, 5.219293, ""],
+    [236, 52.368124, 5.216611, ""],
+    [237, 52.508653, 5.47428, ""],
+    [238, 52.509736, 5.475558, ""],
+    [239, 52.510324, 5.476748, ""],
+    [240, 52.510435, 5.476415, ""],
+    [241, 52.510051, 5.476192, ""],
+    [242, 52.509081, 5.473711, ""],
+    [243, 52.507504, 6.091063, ""],
+    [244, 52.508081, 6.091659, ""],
+    [245, 52.50825, 6.090801, ""],
+    [246, 52.509839, 6.0895, ""],
+    [247, 52.509877, 6.089775, ""],
+    [248, 52.510922, 6.090472, ""],
+    [249, 52.511132, 6.090469, ""],
+    [250, 52.511716, 6.090636, ""],
+    [251, 52.511758, 6.090754, ""],
+    [252, 52.512902, 6.093381, ""],
+    [253, 52.513774, 6.094077, ""],
+    [254, 52.51424, 6.093577, ""],
+    [255, 52.513738, 6.099261, ""],
+    [256, 52.513614, 6.099017, ""],
+    [257, 52.513638, 6.098948, ""],
+    [258, 52.513385, 6.099728, ""],
+    [259, 52.512978, 6.099111, ""],
+    [260, 52.513012, 6.099126, ""],
+    [261, 52.512607, 6.098024, ""],
+    [262, 52.511003, 6.096761, ""],
+    [263, 52.510385, 6.097003, ""],
+    [264, 52.509887, 6.096286, ""],
+    [265, 52.509768, 6.095304, ""],
+    [266, 52.509462, 6.095142, ""],
+    [267, 52.508542, 6.09278, ""],
+    [268, 51.913387, 4.604123, ""],
+    [269, 51.659654, 5.617212, ""],
+    [270, 52.012719, 5.908238, ""],
+    [271, 52.009678, 5.914672, ""],
+    [272, 51.983035, 5.906959, ""],
+    [273, 51.983223, 5.905574, ""],
+    [274, 51.983144, 5.905717, ""],
+    [275, 51.983228, 5.905231, ""],
+    [276, 51.983083, 5.904898, ""],
+    [277, 51.983034, 5.904904, ""],
+    [278, 51.983034, 5.904802, ""],
+    [279, 51.983046, 5.903273, ""],
+    [280, 51.983031, 5.9028, ""],
+    [281, 51.983416, 5.900308, ""],
+    [282, 51.983614, 5.898975, ""],
+    [283, 51.983728, 5.898833, ""],
+    [284, 51.983618, 5.898741, ""],
+    [285, 51.983618, 5.897773, ""],
+    [286, 51.952489, 4.584773, ""],
+    [287, 52.146049, 4.458872, ""],
+    [288, 52.146498, 4.464573, ""],
+    [289, 51.659944, 5.259685, ""],
+    [290, 52.034699, 5.65983, ""],
+    [291, 52.034711, 5.659878, ""],
+    [292, 51.898415, 5.081303, ""],
+    [293, 51.881823, 5.27059, ""],
+    [294, 51.88181, 5.270518, ""],
+    [295, 51.881817, 5.270556, ""],
+    [296, 51.883325, 5.272531, ""],
+    [297, 51.883243, 5.272691, ""],
+    [298, 52.498951, 4.79327, ""],
+    [299, 52.493003, 4.791576, ""],
+    [300, 52.490932, 4.791918, ""],
+    [301, 52.091588, 5.118353, ""],
+    [302, 51.928473, 4.407996, ""],
+    [303, 52.011443, 4.359451, ""],
+    [304, 52.458183, 4.818473, ""],
+    [305, 51.986879, 5.908036, ""],
+    [306, 52.174526, 5.001717, ""],
+    [307, 51.303021, 4.951015, ""],
+    [308, 51.32146, 4.940601, ""]
+  ];
+
+// Woorden in het infovak
+const WOORDEN = {
+  wand: "Wand",
+  kaart: "Kaart",
+  punt: "Punt",
+  kastje: "Kastje",
+  googleMaps: "Google Maps",
+  opKaart: "Op de kaart",
+  bekijkFoto: "Bekijk foto",
+  datum: "Date",
+  plaats: "Location",
+  vorige: "Previous",
+  volgende: "Next",
+  sluit: "Close",
+};
+
+
+/* =========================================================
+   Hieronder hoef je niets aan te passen
+   ========================================================= */
+
+const $ = (s) => document.querySelector(s);
+const raster = $(".raster");
+const groot = $(".groot");
+const grootPol = $(".groot-pol");
+const grootImg = $(".groot-pol img");
+
+// ---------- Fotolijst opbouwen ----------
+function vulNummerIn(patroon, n) {
+  return patroon.replace(/#+/, (m) => (m.length > 1 ? String(n).padStart(m.length, "0") : String(n)));
+}
+
+const fotos = [];
+for (let n = 1; n <= PUNTEN.length; n++) {
+  const info = (PROJECT.info && PROJECT.info[n]) || {};
+  const st = PROJECT.standaard || {};
+  const groteFoto = PROJECT.voorbeeld
+    ? `https://picsum.photos/seed/kast${n}/1000/1250`
+    : PROJECT.map + vulNummerIn(PROJECT.bestand, n);
+  const kleineFoto = PROJECT.voorbeeld
+    ? `https://picsum.photos/seed/kast${n}/400/500`
+    : PROJECT.mapKlein ? PROJECT.mapKlein + vulNummerIn(PROJECT.bestand, n) : groteFoto;
+  fotos.push({
+    nr: n,
+    groot: groteFoto,
+    klein: kleineFoto,
+    titel: info.titel || `${PROJECT.naamPerFoto || ""} ${String(n).padStart(3, "0")}`.trim(),
+    datum: info.datum || st.datum || "",
+    plaats: info.plaats || st.plaats || "",
+    tekst: info.tekst || st.tekst || "",
+  });
+}
+
+const perPagina = PROJECT.perPagina || 10;
+const paginas = Math.ceil(fotos.length / perPagina);
+let pagina = 0;
+let open = -1;          // welke foto groot staat, -1 = geen
+let bezig = false;      // loopt er een animatie?
+
+// ---------- Teksten invullen ----------
+$(".titel").textContent = PROJECT.titel;
+$(".w-datum").textContent = WOORDEN.datum;
+$(".w-plaats").textContent = WOORDEN.plaats;
+$(".i-vorige").textContent = "‹ " + WOORDEN.vorige;
+$(".i-volgende").textContent = WOORDEN.volgende + " ›";
+$(".i-sluit").textContent = WOORDEN.sluit;
+
+// ---------- De wand tekenen ----------
+function tekenPagina(direct) {
+  const start = pagina * perPagina;
+  const vul = () => {
+    raster.innerHTML = fotos.slice(start, start + perPagina).map((f, i) => `
+      <button class="pol" data-i="${start + i}" aria-label="${f.titel}">
+        <span class="pol-foto"><img src="${f.klein}" alt="" loading="lazy"></span>
+        <span class="pol-tekst"><span>${f.titel}</span><span>${f.datum}</span></span>
+      </button>
+    `).join("");
+    $(".pagina").textContent = `${pagina + 1} / ${paginas}`;
+    raster.classList.remove("weg");
+  };
+  if (direct) { vul(); return; }
+  raster.classList.add("weg");
+  setTimeout(vul, 220);
+}
+
+function bladeren(stap) {
+  pagina = (pagina + stap + paginas) % paginas;
+  tekenPagina();
+}
+
+raster.addEventListener("click", (e) => {
+  const kaart = e.target.closest(".pol");
+  if (kaart) openFoto(Number(kaart.dataset.i), kaart);
+});
+
+$(".b-vorige").addEventListener("click", () => bladeren(-1));
+$(".b-volgende").addEventListener("click", () => bladeren(1));
+
+// ---------- Infovak vullen ----------
+function vulInfo(f) {
+  const $ = (q) => groot.querySelector(q);   // alleen in het infovak van de foto zoeken
+  $(".i-nr").textContent = `${String(f.nr).padStart(3, "0")} / ${String(fotos.length).padStart(3, "0")}`;
+  $(".i-titel").textContent = f.titel;
+  $(".i-datum").textContent = f.datum || "–";
+  $(".i-plaats").textContent = f.plaats || "–";
+  $(".i-tekst").textContent = f.tekst;
+}
+
+function laadGroot(f) {
+  // Eerst de kleine (al geladen), dan scherp zodra de grote binnen is
+  grootImg.src = f.klein;
+  const scherp = new Image();
+  scherp.onload = () => { if (fotos[open] === f) grootImg.src = f.groot; };
+  scherp.src = f.groot;
+}
+
+// Van de plek van de polaroid naar het midden (of terug)
+function vlieg(kaart, terug) {
+  const van = kaart.getBoundingClientRect();
+  const naar = grootPol.getBoundingClientRect();
+  const schaal = van.width / naar.width;
+  const dx = van.left - naar.left;
+  const dy = van.top - naar.top;
+  const begin = `translate(${dx}px, ${dy}px) scale(${schaal})`;
+  const frames = terug ? [{ transform: "none" }, { transform: begin }] : [{ transform: begin }, { transform: "none" }];
+  return grootPol.animate(frames, { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" }).finished;
+}
+
+function kaartVan(i) {
+  return raster.querySelector(`.pol[data-i="${i}"]`);
+}
+
+async function openFoto(i, kaart) {
+  if (bezig) return;
+  bezig = true;
+  open = i;
+  const f = fotos[i];
+  vulInfo(f);
+  laadGroot(f);
+  document.body.classList.add("open");
+  groot.setAttribute("aria-hidden", "false");
+  // wachten tot de foto zijn maat heeft
+  if (!grootImg.complete) await new Promise((r) => { grootImg.onload = r; setTimeout(r, 400); });
+  kaart.classList.add("verstopt");
+  try { await vlieg(kaart, false); } catch (e) {}
+  document.body.classList.add("klaar");
+  bezig = false;
+}
+
+function wissel(stap) {
+  if (bezig || open < 0) return;
+  const oud = kaartVan(open);
+  if (oud) oud.classList.remove("verstopt");
+  open = (open + stap + fotos.length) % fotos.length;
+  const f = fotos[open];
+  grootImg.classList.add("weg");
+  setTimeout(() => {
+    vulInfo(f);
+    grootImg.onload = () => grootImg.classList.remove("weg");
+    laadGroot(f);
+  }, 200);
+  // De wand erachter bladert mee
+  const p = Math.floor(open / perPagina);
+  if (p !== pagina) { pagina = p; tekenPagina(true); }
+  const nieuw = kaartVan(open);
+  if (nieuw) nieuw.classList.add("verstopt");
+}
+
+async function sluitFoto() {
+  if (bezig || open < 0) return;
+  bezig = true;
+  document.body.classList.remove("klaar");
+  const kaart = kaartVan(open);
+  if (kaart) {
+    try { await vlieg(kaart, true); } catch (e) {}
+    kaart.classList.remove("verstopt");
+  }
+  document.body.classList.remove("open");
+  groot.setAttribute("aria-hidden", "true");
+  open = -1;
+  bezig = false;
+}
+
+$(".i-vorige").addEventListener("click", () => wissel(-1));
+$(".i-volgende").addEventListener("click", () => wissel(1));
+$(".i-sluit").addEventListener("click", sluitFoto);
+grootPol.addEventListener("click", () => wissel(1));
+
+// Klik naast de foto om te sluiten
+groot.addEventListener("click", (e) => {
+  if (e.target === groot) sluitFoto();
+});
+
+// Toetsenbord
+document.addEventListener("keydown", (e) => {
+  if (open >= 0) {
+    if (e.key === "ArrowRight") wissel(1);
+    if (e.key === "ArrowLeft") wissel(-1);
+    if (e.key === "Escape") sluitFoto();
+  } else if (document.body.classList.contains("kaartmodus")) {
+    if (e.key === "Escape") sluitPunt();
+  } else {
+    if (e.key === "ArrowRight") bladeren(1);
+    if (e.key === "ArrowLeft") bladeren(-1);
+  }
+});
+
+// Vegen op de telefoon
+let startX = 0;
+groot.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; }, { passive: true });
+groot.addEventListener("touchend", (e) => {
+  const d = e.changedTouches[0].clientX - startX;
+  if (Math.abs(d) > 50) wissel(d < 0 ? 1 : -1);
+});
+
+// ---------- Kaart ----------
+$(".w-wand").textContent = WOORDEN.wand;
+$(".w-kaart").textContent = WOORDEN.kaart;
+$(".p-link").textContent = WOORDEN.googleMaps + " ↗";
+$(".p-sluit").textContent = WOORDEN.sluit;
+$(".i-kaart").textContent = WOORDEN.opKaart + " →";
+$(".p-foto").textContent = WOORDEN.bekijkFoto + " →";
+
+let kaart = null;
+let actiefPunt = null;
+const markers = {};      // nummer -> stip op de kaart
+
+function maakKaart() {
+  if (kaart || !window.L) return;
+  kaart = L.map("kaart", {
+    zoomControl: true,
+    attributionControl: true,
+    minZoom: 7,
+    maxBounds: [[50.4, 2.8], [53.9, 7.6]],
+  });
+  const tegels = KAARTSLEUTEL
+    ? `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png?key=${KAARTSLEUTEL}`
+    : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  L.tileLayer(tegels, {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: "abcd",
+    maxZoom: 19,
+  }).addTo(kaart);
+
+  const stijl = { radius: 4.5, color: "#fff", weight: 1, fillColor: "#111", fillOpacity: 1 };
+  const grenzen = [];
+  PUNTEN.forEach(([nr, lat, lng, notitie]) => {
+    grenzen.push([lat, lng]);
+    const m = L.circleMarker([lat, lng], stijl).addTo(kaart);
+    markers[nr] = m;
+    m.bindTooltip(`${String(nr).padStart(3, "0")}${notitie ? " · " + notitie : ""}`, {
+      className: "punt-label", direction: "top", offset: [0, -6],
+    });
+    m.on("mouseover", () => m !== actiefPunt && m.setStyle({ radius: 7 }));
+    m.on("mouseout", () => m !== actiefPunt && m.setStyle({ radius: 4.5 }));
+    m.on("click", (e) => { L.DomEvent.stopPropagation(e); toonPunt(m, nr, lat, lng, notitie); });
+  });
+  kaart.fitBounds(grenzen, { padding: [30, 30] });
+  kaart.on("click", sluitPunt);
+}
+
+let actiefNr = 0;
+
+function toonPunt(m, nr, lat, lng, notitie) {
+  actiefNr = nr;
+  if (actiefPunt) actiefPunt.setStyle({ radius: 4.5, fillColor: "#111" });
+  actiefPunt = m;
+  m.setStyle({ radius: 8, fillColor: "#111" });
+  $(".p-nr").textContent = `${WOORDEN.punt} ${String(nr).padStart(3, "0")} / ${String(PUNTEN.length).padStart(3, "0")}`;
+  $(".p-titel").textContent = notitie || `${WOORDEN.kastje} ${String(nr).padStart(3, "0")}`;
+  $(".p-lat").textContent = lat.toFixed(5);
+  $(".p-lng").textContent = lng.toFixed(5);
+  $(".p-link").href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  const heeftFoto = nr <= fotos.length;
+  $(".p-foto").style.display = heeftFoto ? "" : "none";
+  $(".p-thumb").style.display = heeftFoto ? "" : "none";
+  if (heeftFoto) $(".p-thumb img").src = fotos[nr - 1].klein;
+  $(".punt-info").classList.add("zichtbaar");
+}
+
+function sluitPunt() {
+  if (actiefPunt) actiefPunt.setStyle({ radius: 4.5 });
+  actiefPunt = null;
+  $(".punt-info").classList.remove("zichtbaar");
+}
+
+$(".p-sluit").addEventListener("click", sluitPunt);
+
+function zetModus(naarKaart) {
+  document.body.classList.toggle("kaartmodus", naarKaart);
+  $(".w-wand").classList.toggle("actief", !naarKaart);
+  $(".w-kaart").classList.toggle("actief", naarKaart);
+  if (naarKaart) {
+    maakKaart();
+    if (kaart) setTimeout(() => kaart.invalidateSize(), 50);
+  } else {
+    sluitPunt();
+  }
+  history.replaceState(null, "", naarKaart ? "#kaart" : "#");
+}
+
+// Grote foto direct dicht, zonder terugvliegen
+function sluitDirect() {
+  const k = kaartVan(open);
+  if (k) k.classList.remove("verstopt");
+  document.body.classList.remove("open", "klaar");
+  groot.setAttribute("aria-hidden", "true");
+  open = -1;
+  bezig = false;
+}
+
+// Van foto naar het bijbehorende punt op de kaart
+function fotoNaarKaart() {
+  if (open < 0) return;
+  const nr = fotos[open].nr;
+  sluitDirect();
+  zetModus(true);
+  const m = markers[nr];
+  if (!m) return;
+  setTimeout(() => {
+    kaart.setView(m.getLatLng(), 16, { animate: false });
+    const [, lat, lng, notitie] = PUNTEN[nr - 1];
+    toonPunt(m, nr, lat, lng, notitie);
+  }, 80);
+}
+
+// Van een punt op de kaart naar de bijbehorende foto
+function kaartNaarFoto() {
+  if (!actiefNr) return;
+  const i = actiefNr - 1;
+  zetModus(false);
+  pagina = Math.floor(i / perPagina);
+  tekenPagina(true);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const k = kaartVan(i);
+    if (k) openFoto(i, k);
+  }));
+}
+
+$(".i-kaart").addEventListener("click", fotoNaarKaart);
+$(".p-foto").addEventListener("click", kaartNaarFoto);
+$(".p-thumb").addEventListener("click", kaartNaarFoto);
+
+$(".w-wand").addEventListener("click", () => zetModus(false));
+$(".w-kaart").addEventListener("click", () => zetModus(true));
+
+tekenPagina(true);
+if (location.hash === "#kaart") zetModus(true);
+
+// ---------- Openingspagina: inzoomen op de kast ----------
+(function () {
+  const intro = $(".intro");
+  const poster = $(".poster");
+  const wit = $(".intro-wit");
+  const hint = $(".intro-hint");
+
+  // Wil je de opening overslaan? Open dan kastland#wand of kastland#kaart.
+  if (location.hash === "#wand" || location.hash === "#kaart") { klaarMetIntro(true); return; }
+
+  const DEUR = { x: 0.4901, y: 0.5935, b: 0.128, h: 0.1378 }; // plek en maat van het deurtje
+
+  // Letters van het logo: [begin, eind] als deel van de breedte, per regel
+  const LOGO_BREED = 2950, LOGO_HOOG = 1770;
+  const REGELS = [
+    { y: [0, 885],    letters: [[0, 798], [798, 1496], [1496, 1985], [1985, 2950]] },   // K A S T
+    { y: [885, 1770], letters: [[0, 767], [767, 1442], [1442, 2107], [2107, 2950]] },   // L A N D
+  ];
+  const vak = poster.querySelector(".logo-letters");
+  let n = 0;
+  REGELS.forEach((r, ri) => {
+    r.letters.forEach(([x0, x1], li) => {
+      const b = x1 - x0, h = r.y[1] - r.y[0];
+      const d = document.createElement("div");
+      d.className = "letter";
+      d.style.cssText = `left:${(x0 / LOGO_BREED) * 100}%;top:${(r.y[0] / LOGO_HOOG) * 100}%;width:${(b / LOGO_BREED) * 100}%;height:${(h / LOGO_HOOG) * 100}%;`;
+      d.innerHTML = `<div class="in" style="--wacht:${0.35 + ri * 0.32 + li * 0.09}s"><img src="kastland-logo.png" alt="" style="width:${(LOGO_BREED / b) * 100}%;left:${(-x0 / b) * 100}%;top:${(-r.y[0] / h) * 100}%;"></div>`;
+      vak.appendChild(d);
+      n++;
+    });
+  });
+  const logoLaag = poster.querySelector(".logo-laag");
+  let doel = 0;      // waar de zoom naartoe wil (0 = poster, 1 = binnen)
+  let nu = 0;        // waar de zoom nu is
+  let auto = false;  // na een klik zoomt hij vanzelf door
+  let klaar = false;
+
+  function maxSchaal() {
+    const r = poster.getBoundingClientRect();
+    const s = getScale();
+    const b = (r.width / s) * DEUR.b;
+    const h = (r.height / s) * DEUR.h;
+    return Math.max(innerWidth / b, innerHeight / h) * 1.25;
+  }
+
+  function getScale() {
+    const t = getComputedStyle(poster).transform;
+    if (!t || t === "none") return 1;
+    return new DOMMatrix(t).a;
+  }
+
+  let sMax = 1, start = null;
+  function meet() {
+    poster.style.transform = "none";
+    const r = poster.getBoundingClientRect();
+    start = { x: r.left + r.width * DEUR.x, y: r.top + r.height * DEUR.y };
+    sMax = maxSchaal();
+    teken();
+  }
+
+  const zacht = (t) => t * t * (3 - 2 * t);
+
+  function teken() {
+    // Logaritmisch zoomen voelt gelijkmatig
+    const s = Math.exp(Math.log(sMax) * nu);
+    const verschuif = zacht(Math.min(1, nu * 1.6));
+    const tx = (innerWidth / 2 - start.x) * verschuif;
+    const ty = (innerHeight / 2 - start.y) * verschuif;
+    poster.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    wit.style.opacity = Math.max(0, (nu - 0.72) / 0.28);
+    // Het logo zweeft omhoog en verdwijnt terwijl je de kast in gaat
+    logoLaag.style.transform = `translateY(${-nu * 18}%)`;
+    logoLaag.style.opacity = Math.max(0, 1 - nu * 2.2);
+    hint.style.opacity = nu > 0.001 ? Math.max(0, 1 - nu * 6) : "";
+  }
+
+  function stap() {
+    if (klaar) return;
+    if (auto) doel = Math.min(1, doel + 0.012);
+    nu += (doel - nu) * 0.12;
+    if (Math.abs(doel - nu) < 0.0005) nu = doel;
+    teken();
+    if (nu >= 0.995) { klaarMetIntro(false); return; }
+    requestAnimationFrame(stap);
+  }
+
+  function duw(d) {
+    if (klaar) return;
+    doel = Math.max(0, Math.min(1, doel + d));
+  }
+
+  addEventListener("wheel", (e) => { if (!klaar) { e.preventDefault(); duw(e.deltaY / 2600); } }, { passive: false });
+
+  let y0 = null;
+  addEventListener("touchstart", (e) => { if (!klaar) y0 = e.touches[0].clientY; }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (klaar || y0 === null) return;
+    e.preventDefault();
+    const y = e.touches[0].clientY;
+    duw((y0 - y) / 500);
+    y0 = y;
+  }, { passive: false });
+
+  intro.addEventListener("click", () => { auto = true; });
+  addEventListener("keydown", (e) => {
+    if (klaar) return;
+    if (["Enter", " ", "ArrowDown"].includes(e.key)) { e.preventDefault(); auto = true; }
+    if (e.key === "Escape") klaarMetIntro(true);
+  });
+  addEventListener("resize", () => { if (!klaar) meet(); });
+
+  function klaarMetIntro(direct) {
+    klaar = true;
+    document.body.classList.remove("bij-opening");
+    if (direct) { intro.remove(); return; }
+    intro.classList.add("weg");
+    setTimeout(() => intro.remove(), 800);
+  }
+
+  const img = poster.querySelector(".p-heel");
+  const begin = () => { meet(); intro.classList.add("opening-start"); requestAnimationFrame(stap); };
+  img.complete ? begin() : img.addEventListener("load", begin);
+})();
+  </script>
+</body>
+</html>
